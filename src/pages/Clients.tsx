@@ -1,0 +1,130 @@
+import React, { useEffect, useState } from "react";
+import { useAuthStore } from "../store/authStore";
+import { Plus, Edit2 } from "lucide-react";
+
+export default function Clients() {
+  const { token, user } = useAuthStore();
+  const [clients, setClients] = useState<any[]>([]);
+  const [showModal, setShowModal] = useState(false);
+  const [formData, setFormData] = useState({ name: "", contact: "", cuit: "", address: "", notes: "" });
+  const [editingId, setEditingId] = useState<number | null>(null);
+
+  const fetchClients = () => {
+    fetch("/api/clients", { headers: { Authorization: `Bearer ${token}` } })
+      .then(res => res.json())
+      .then(setClients);
+  };
+
+  useEffect(() => {
+    fetchClients();
+  }, [token]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const url = editingId ? `/api/clients/${editingId}` : "/api/clients";
+    const method = editingId ? "PUT" : "POST";
+
+    await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(formData),
+    });
+
+    setShowModal(false);
+    setFormData({ name: "", contact: "", cuit: "", address: "", notes: "" });
+    setEditingId(null);
+    fetchClients();
+  };
+
+  const openEdit = (client: any) => {
+    setFormData(client);
+    setEditingId(client.id);
+    setShowModal(true);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h1 className="text-2xl font-bold text-gray-900">Clientes</h1>
+        {user?.role !== 'tecnico' && (
+          <button
+            onClick={() => {
+              setFormData({ name: "", contact: "", cuit: "", address: "", notes: "" });
+              setEditingId(null);
+              setShowModal(true);
+            }}
+            className="bg-amber-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-indigo-700"
+          >
+            <Plus size={20} />
+            <span>Nuevo Cliente</span>
+          </button>
+        )}
+      </div>
+
+      <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-gray-50 text-gray-600">
+            <tr>
+              <th className="px-6 py-3 font-medium">Nombre</th>
+              <th className="px-6 py-3 font-medium">Contacto</th>
+              <th className="px-6 py-3 font-medium">CUIT</th>
+              <th className="px-6 py-3 font-medium">Dirección</th>
+              {user?.role !== 'tecnico' && <th className="px-6 py-3 font-medium text-right">Acciones</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {clients.map((c) => (
+              <tr key={c.id} className="hover:bg-gray-50">
+                <td className="px-6 py-4 font-medium text-gray-900">{c.name}</td>
+                <td className="px-6 py-4 text-gray-600">{c.contact}</td>
+                <td className="px-6 py-4 text-gray-600">{c.cuit}</td>
+                <td className="px-6 py-4 text-gray-600">{c.address}</td>
+                {user?.role !== 'tecnico' && (
+                  <td className="px-6 py-4 text-right">
+                    <button onClick={() => openEdit(c)} className="text-indigo-600 hover:text-indigo-900">
+                      <Edit2 size={18} />
+                    </button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {showModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-xl p-6 w-full max-w-md">
+            <h2 className="text-xl font-bold mb-4">{editingId ? "Editar Cliente" : "Nuevo Cliente"}</h2>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
+                <input required type="text" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Contacto</label>
+                <input type="text" value={formData.contact} onChange={e => setFormData({...formData, contact: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">CUIT</label>
+                <input type="text" value={formData.cuit} onChange={e => setFormData({...formData, cuit: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Dirección</label>
+                <input type="text" value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+                <textarea value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} className="w-full px-3 py-2 border rounded-lg" rows={3}></textarea>
+              </div>
+              <div className="flex justify-end space-x-3 mt-6">
+                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+                <button type="submit" className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Guardar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,176 @@
+import React, { useEffect, useState } from "react";
+import { useAuthStore } from "../store/authStore";
+import { Plus, Edit2, Upload } from "lucide-react";
+import Papa from "papaparse";
+
+export default function Products() {
+  const { token, user } = useAuthStore();
+  const [products, setProducts] = useState<any[]>([]);
+  const [showModal, setShowModal] = useState(false);
+  const [formData, setFormData] = useState({ name: "", sku: "", unit: "un", category: "", specification: "", standard_length: 0, weight_per_meter: 0, extra_cut_cost: 0, current_price: 0 });
+  const [editingId, setEditingId] = useState<number | null>(null);
+
+  const fetchProducts = () => {
+    fetch("/api/products", { headers: { Authorization: `Bearer ${token}` } })
+      .then(res => res.json())
+      .then(setProducts);
+  };
+
+  useEffect(() => {
+    fetchProducts();
+  }, [token]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const url = editingId ? `/api/products/${editingId}` : "/api/products";
+    const method = editingId ? "PUT" : "POST";
+
+    await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(formData),
+    });
+
+    setShowModal(false);
+    setFormData({ name: "", sku: "", unit: "un", category: "", specification: "", standard_length: 0, weight_per_meter: 0, extra_cut_cost: 0, current_price: 0 });
+    setEditingId(null);
+    fetchProducts();
+  };
+
+  const openEdit = (product: any) => {
+    setFormData(product);
+    setEditingId(product.id);
+    setShowModal(true);
+  };
+
+  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    Papa.parse(file, {
+      header: true,
+      complete: async (results) => {
+        for (const row of results.data as any[]) {
+          if (!row.name) continue;
+          await fetch("/api/products", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({
+              name: row.name,
+              sku: row.sku || "",
+              unit: row.unit || "un",
+              category: row.category || "",
+              specification: row.specification || "",
+              standard_length: parseFloat(row.standard_length) || 0,
+              weight_per_meter: parseFloat(row.weight_per_meter) || 0,
+              extra_cut_cost: parseFloat(row.extra_cut_cost) || 0,
+              current_price: parseFloat(row.current_price) || 0,
+            }),
+          });
+        }
+        fetchProducts();
+        alert("Importación completada");
+      }
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h1 className="text-2xl font-bold text-gray-900">Catálogo de Productos</h1>
+        {user?.role !== 'tecnico' && (
+          <div className="flex space-x-3">
+            <label className="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-gray-50 cursor-pointer">
+              <Upload size={20} />
+              <span>Importar CSV</span>
+              <input type="file" accept=".csv" className="hidden" onChange={handleImport} />
+            </label>
+            <button
+              onClick={() => {
+                setFormData({ name: "", sku: "", unit: "un", category: "", specification: "", standard_length: 0, weight_per_meter: 0, extra_cut_cost: 0, current_price: 0 });
+                setEditingId(null);
+                setShowModal(true);
+              }}
+              className="bg-amber-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-indigo-700"
+            >
+              <Plus size={20} />
+              <span>Nuevo Producto</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-gray-50 text-gray-600">
+            <tr>
+              <th className="px-6 py-3 font-medium">Nombre</th>
+              <th className="px-6 py-3 font-medium">Categoría</th>
+              <th className="px-6 py-3 font-medium">Unidad</th>
+              <th className="px-6 py-3 font-medium">Precio Actual</th>
+              {user?.role !== 'tecnico' && <th className="px-6 py-3 font-medium text-right">Acciones</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {products.map((p) => (
+              <tr key={p.id} className="hover:bg-gray-50">
+                <td className="px-6 py-4 font-medium text-gray-900">{p.name}</td>
+                <td className="px-6 py-4 text-gray-600">{p.category}</td>
+                <td className="px-6 py-4 text-gray-600">{p.unit}</td>
+                <td className="px-6 py-4 font-medium text-gray-900">${p.current_price?.toLocaleString()}</td>
+                {user?.role !== 'tecnico' && (
+                  <td className="px-6 py-4 text-right">
+                    <button onClick={() => openEdit(p)} className="text-indigo-600 hover:text-indigo-900">
+                      <Edit2 size={18} />
+                    </button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {showModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <h2 className="text-xl font-bold mb-4">{editingId ? "Editar Producto" : "Nuevo Producto"}</h2>
+            <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-4">
+              <div className="col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
+                <input required type="text" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">SKU</label>
+                <input type="text" value={formData.sku} onChange={e => setFormData({...formData, sku: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Unidad</label>
+                <select value={formData.unit} onChange={e => setFormData({...formData, unit: e.target.value})} className="w-full px-3 py-2 border rounded-lg">
+                  <option value="un">Unidad</option>
+                  <option value="m">Metro</option>
+                  <option value="m2">Metro Cuadrado</option>
+                  <option value="kg">Kilogramo</option>
+                  <option value="barra">Barra</option>
+                  <option value="lt">Litro</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Categoría</label>
+                <input type="text" value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Precio Actual ($)</label>
+                <input type="number" step="0.01" value={formData.current_price} onChange={e => setFormData({...formData, current_price: parseFloat(e.target.value)})} className="w-full px-3 py-2 border rounded-lg" />
+              </div>
+              <div className="col-span-2 flex justify-end space-x-3 mt-6">
+                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+                <button type="submit" className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Guardar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
