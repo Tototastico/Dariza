@@ -1,0 +1,26 @@
+✅ Migración completa. Todo el SaaS está conectado a Supabase. Acá el resumen de lo que tenés que hacer vos para activarlo:
+
+Pasos para activar (5 minutos)
+1. Ejecutar el schema → Supabase Dashboard → SQL Editor → pegar contenido de schema.sql → Run
+
+2. Crear el usuario → Authentication → Users → Add User:
+
+Email: dariza@gmail.com | Password: admin123 | ✅ Auto Confirm
+Luego en SQL Editor ejecutar:
+sql
+UPDATE public.profiles
+SET role = 'admin', name = 'Dariza Admin'
+WHERE id = (SELECT id FROM auth.users WHERE email = 'dariza@gmail.com');
+3. Completar el .env → Settings → API en Supabase:
+
+VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
+VITE_SUPABASE_ANON_KEY=tu-anon-key
+4. Reiniciar: npm run dev
+
+Lo que cambió técnicamente
+Backend eliminado: Express + SQLite → Supabase directo desde el cliente
+Auth: JWT manual → Supabase Auth (sesión persistente automática)
+Cálculo de presupuestos: se mantiene igual con mathjs, ahora corre en el navegador
+RLS: cada tabla tiene policies que controlan acceso por rol (admin/oficina/tecnico)
+El schema.sql incluye seed data (labor rates, productos de ejemplo, template "Reja Clásica") para que la app tenga datos de prueba listos.
+

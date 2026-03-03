@@ -2,43 +2,65 @@ import React, { useEffect, useState } from "react";
 import { useAuthStore } from "../store/authStore";
 import { Plus, Edit2, Upload } from "lucide-react";
 import Papa from "papaparse";
+import { productsApi } from "../lib/api";
+
+const EMPTY_FORM = { name: "", sku: "", unit: "un", category: "", specification: "", standard_length: 0, weight_per_meter: 0, extra_cut_cost: 0, current_price: 0 };
 
 export default function Products() {
-  const { token, user } = useAuthStore();
+  const { user } = useAuthStore();
   const [products, setProducts] = useState<any[]>([]);
   const [showModal, setShowModal] = useState(false);
-  const [formData, setFormData] = useState({ name: "", sku: "", unit: "un", category: "", specification: "", standard_length: 0, weight_per_meter: 0, extra_cut_cost: 0, current_price: 0 });
+  const [formData, setFormData] = useState<any>({ ...EMPTY_FORM });
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const fetchProducts = () => {
-    fetch("/api/products", { headers: { Authorization: `Bearer ${token}` } })
-      .then(res => res.json())
-      .then(setProducts);
+  const fetchProducts = async () => {
+    try {
+      const data = await productsApi.getAll();
+      setProducts(data);
+    } catch (err) {
+      console.error("Error cargando productos:", err);
+    }
   };
 
   useEffect(() => {
     fetchProducts();
-  }, [token]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const url = editingId ? `/api/products/${editingId}` : "/api/products";
-    const method = editingId ? "PUT" : "POST";
+    setSaving(true);
+    try {
+      const payload = {
+        name: formData.name,
+        sku: formData.sku || null,
+        unit: formData.unit,
+        category: formData.category || null,
+        specification: formData.specification || null,
+        standard_length: parseFloat(formData.standard_length) || null,
+        weight_per_meter: parseFloat(formData.weight_per_meter) || null,
+        extra_cut_cost: parseFloat(formData.extra_cut_cost) || 0,
+        current_price: parseFloat(formData.current_price) || 0,
+      };
 
-    await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify(formData),
-    });
-
-    setShowModal(false);
-    setFormData({ name: "", sku: "", unit: "un", category: "", specification: "", standard_length: 0, weight_per_meter: 0, extra_cut_cost: 0, current_price: 0 });
-    setEditingId(null);
-    fetchProducts();
+      if (editingId) {
+        await productsApi.update(editingId, payload);
+      } else {
+        await productsApi.create(payload);
+      }
+      setShowModal(false);
+      setFormData({ ...EMPTY_FORM });
+      setEditingId(null);
+      await fetchProducts();
+    } catch (err) {
+      console.error("Error guardando producto:", err);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const openEdit = (product: any) => {
-    setFormData(product);
+    setFormData({ ...product });
     setEditingId(product.id);
     setShowModal(true);
   };
@@ -52,25 +74,21 @@ export default function Products() {
       complete: async (results) => {
         for (const row of results.data as any[]) {
           if (!row.name) continue;
-          await fetch("/api/products", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-            body: JSON.stringify({
-              name: row.name,
-              sku: row.sku || "",
-              unit: row.unit || "un",
-              category: row.category || "",
-              specification: row.specification || "",
-              standard_length: parseFloat(row.standard_length) || 0,
-              weight_per_meter: parseFloat(row.weight_per_meter) || 0,
-              extra_cut_cost: parseFloat(row.extra_cut_cost) || 0,
-              current_price: parseFloat(row.current_price) || 0,
-            }),
+          await productsApi.create({
+            name: row.name,
+            sku: row.sku || null,
+            unit: row.unit || "un",
+            category: row.category || null,
+            specification: row.specification || null,
+            standard_length: parseFloat(row.standard_length) || null,
+            weight_per_meter: parseFloat(row.weight_per_meter) || null,
+            extra_cut_cost: parseFloat(row.extra_cut_cost) || 0,
+            current_price: parseFloat(row.current_price) || 0,
           });
         }
-        fetchProducts();
+        await fetchProducts();
         alert("Importación completada");
-      }
+      },
     });
   };
 
@@ -78,7 +96,7 @@ export default function Products() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold text-gray-900">Catálogo de Productos</h1>
-        {user?.role !== 'tecnico' && (
+        {user?.role !== "tecnico" && (
           <div className="flex space-x-3">
             <label className="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-gray-50 cursor-pointer">
               <Upload size={20} />
@@ -86,12 +104,8 @@ export default function Products() {
               <input type="file" accept=".csv" className="hidden" onChange={handleImport} />
             </label>
             <button
-              onClick={() => {
-                setFormData({ name: "", sku: "", unit: "un", category: "", specification: "", standard_length: 0, weight_per_meter: 0, extra_cut_cost: 0, current_price: 0 });
-                setEditingId(null);
-                setShowModal(true);
-              }}
-              className="bg-amber-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-indigo-700"
+              onClick={() => { setFormData({ ...EMPTY_FORM }); setEditingId(null); setShowModal(true); }}
+              className="bg-amber-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-amber-700 transition-colors"
             >
               <Plus size={20} />
               <span>Nuevo Producto</span>
@@ -108,17 +122,20 @@ export default function Products() {
               <th className="px-6 py-3 font-medium">Categoría</th>
               <th className="px-6 py-3 font-medium">Unidad</th>
               <th className="px-6 py-3 font-medium">Precio Actual</th>
-              {user?.role !== 'tecnico' && <th className="px-6 py-3 font-medium text-right">Acciones</th>}
+              {user?.role !== "tecnico" && <th className="px-6 py-3 font-medium text-right">Acciones</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
+            {products.length === 0 && (
+              <tr><td colSpan={5} className="px-6 py-8 text-center text-gray-500">No hay productos cargados</td></tr>
+            )}
             {products.map((p) => (
               <tr key={p.id} className="hover:bg-gray-50">
                 <td className="px-6 py-4 font-medium text-gray-900">{p.name}</td>
                 <td className="px-6 py-4 text-gray-600">{p.category}</td>
                 <td className="px-6 py-4 text-gray-600">{p.unit}</td>
-                <td className="px-6 py-4 font-medium text-gray-900">${p.current_price?.toLocaleString()}</td>
-                {user?.role !== 'tecnico' && (
+                <td className="px-6 py-4 font-medium text-gray-900">${(p.current_price || 0).toLocaleString('es-AR')}</td>
+                {user?.role !== "tecnico" && (
                   <td className="px-6 py-4 text-right">
                     <button onClick={() => openEdit(p)} className="text-indigo-600 hover:text-indigo-900">
                       <Edit2 size={18} />
@@ -137,16 +154,21 @@ export default function Products() {
             <h2 className="text-xl font-bold mb-4">{editingId ? "Editar Producto" : "Nuevo Producto"}</h2>
             <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-                <input required type="text" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre *</label>
+                <input required type="text" value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">SKU</label>
-                <input type="text" value={formData.sku} onChange={e => setFormData({...formData, sku: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+                <input type="text" value={formData.sku || ""}
+                  onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Unidad</label>
-                <select value={formData.unit} onChange={e => setFormData({...formData, unit: e.target.value})} className="w-full px-3 py-2 border rounded-lg">
+                <select value={formData.unit} onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg">
                   <option value="un">Unidad</option>
                   <option value="m">Metro</option>
                   <option value="m2">Metro Cuadrado</option>
@@ -157,15 +179,23 @@ export default function Products() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Categoría</label>
-                <input type="text" value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+                <input type="text" value={formData.category || ""}
+                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Precio Actual ($)</label>
-                <input type="number" step="0.01" value={formData.current_price} onChange={e => setFormData({...formData, current_price: parseFloat(e.target.value)})} className="w-full px-3 py-2 border rounded-lg" />
+                <input type="number" step="0.01" value={formData.current_price || 0}
+                  onChange={(e) => setFormData({ ...formData, current_price: parseFloat(e.target.value) || 0 })}
+                  className="w-full px-3 py-2 border rounded-lg" />
               </div>
               <div className="col-span-2 flex justify-end space-x-3 mt-6">
-                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
-                <button type="submit" className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Guardar</button>
+                <button type="button" onClick={() => setShowModal(false)}
+                  className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+                <button type="submit" disabled={saving}
+                  className="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50">
+                  {saving ? "Guardando..." : "Guardar"}
+                </button>
               </div>
             </form>
           </div>

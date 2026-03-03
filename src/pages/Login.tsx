@@ -6,23 +6,21 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const { setAuth } = useAuthStore();
+  const [loading, setLoading] = useState(false);
+  const { login } = useAuthStore();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
+    setLoading(true);
     try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      if (!res.ok) throw new Error("Credenciales inválidas");
-      const data = await res.json();
-      setAuth(data.token, data.user);
+      await login(email, password);
       navigate("/");
     } catch (err: any) {
-      setError(err.message);
+      setError("Credenciales inválidas. Verificá tu email y contraseña.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -40,6 +38,7 @@ export default function Login() {
               onChange={(e) => setEmail(e.target.value)}
               className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
               required
+              disabled={loading}
             />
           </div>
           <div>
@@ -50,21 +49,17 @@ export default function Login() {
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
               required
+              disabled={loading}
             />
           </div>
           <button
             type="submit"
-            className="w-full bg-amber-500 text-white py-2 rounded-lg hover:bg-amber-600 transition-colors font-medium"
+            disabled={loading}
+            className="w-full bg-amber-500 text-white py-2 rounded-lg hover:bg-amber-600 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Ingresar
+            {loading ? "Ingresando..." : "Ingresar"}
           </button>
         </form>
-        <div className="mt-6 text-center text-sm text-gray-500">
-          <p>Cuentas de prueba:</p>
-          <p>admin@herreria.com / admin123</p>
-          <p>oficina@herreria.com / admin123</p>
-          <p>tecnico@herreria.com / admin123</p>
-        </div>
       </div>
     </div>
   );

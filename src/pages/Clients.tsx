@@ -1,43 +1,57 @@
 import React, { useEffect, useState } from "react";
 import { useAuthStore } from "../store/authStore";
 import { Plus, Edit2 } from "lucide-react";
+import { clientsApi } from "../lib/api";
 
 export default function Clients() {
-  const { token, user } = useAuthStore();
+  const { user } = useAuthStore();
   const [clients, setClients] = useState<any[]>([]);
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({ name: "", contact: "", cuit: "", address: "", notes: "" });
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const fetchClients = () => {
-    fetch("/api/clients", { headers: { Authorization: `Bearer ${token}` } })
-      .then(res => res.json())
-      .then(setClients);
+  const fetchClients = async () => {
+    try {
+      const data = await clientsApi.getAll();
+      setClients(data);
+    } catch (err) {
+      console.error("Error cargando clientes:", err);
+    }
   };
 
   useEffect(() => {
     fetchClients();
-  }, [token]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const url = editingId ? `/api/clients/${editingId}` : "/api/clients";
-    const method = editingId ? "PUT" : "POST";
-
-    await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify(formData),
-    });
-
-    setShowModal(false);
-    setFormData({ name: "", contact: "", cuit: "", address: "", notes: "" });
-    setEditingId(null);
-    fetchClients();
+    setLoading(true);
+    try {
+      if (editingId) {
+        await clientsApi.update(editingId, formData);
+      } else {
+        await clientsApi.create(formData);
+      }
+      setShowModal(false);
+      setFormData({ name: "", contact: "", cuit: "", address: "", notes: "" });
+      setEditingId(null);
+      await fetchClients();
+    } catch (err) {
+      console.error("Error guardando cliente:", err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const openEdit = (client: any) => {
-    setFormData(client);
+    setFormData({
+      name: client.name || "",
+      contact: client.contact || "",
+      cuit: client.cuit || "",
+      address: client.address || "",
+      notes: client.notes || "",
+    });
     setEditingId(client.id);
     setShowModal(true);
   };
@@ -46,14 +60,14 @@ export default function Clients() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold text-gray-900">Clientes</h1>
-        {user?.role !== 'tecnico' && (
+        {user?.role !== "tecnico" && (
           <button
             onClick={() => {
               setFormData({ name: "", contact: "", cuit: "", address: "", notes: "" });
               setEditingId(null);
               setShowModal(true);
             }}
-            className="bg-amber-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-indigo-700"
+            className="bg-amber-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-amber-700 transition-colors"
           >
             <Plus size={20} />
             <span>Nuevo Cliente</span>
@@ -69,17 +83,22 @@ export default function Clients() {
               <th className="px-6 py-3 font-medium">Contacto</th>
               <th className="px-6 py-3 font-medium">CUIT</th>
               <th className="px-6 py-3 font-medium">Dirección</th>
-              {user?.role !== 'tecnico' && <th className="px-6 py-3 font-medium text-right">Acciones</th>}
+              {user?.role !== "tecnico" && <th className="px-6 py-3 font-medium text-right">Acciones</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
+            {clients.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-6 py-8 text-center text-gray-500">No hay clientes cargados</td>
+              </tr>
+            )}
             {clients.map((c) => (
               <tr key={c.id} className="hover:bg-gray-50">
                 <td className="px-6 py-4 font-medium text-gray-900">{c.name}</td>
                 <td className="px-6 py-4 text-gray-600">{c.contact}</td>
                 <td className="px-6 py-4 text-gray-600">{c.cuit}</td>
                 <td className="px-6 py-4 text-gray-600">{c.address}</td>
-                {user?.role !== 'tecnico' && (
+                {user?.role !== "tecnico" && (
                   <td className="px-6 py-4 text-right">
                     <button onClick={() => openEdit(c)} className="text-indigo-600 hover:text-indigo-900">
                       <Edit2 size={18} />
@@ -98,28 +117,44 @@ export default function Clients() {
             <h2 className="text-xl font-bold mb-4">{editingId ? "Editar Cliente" : "Nuevo Cliente"}</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-                <input required type="text" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre *</label>
+                <input required type="text" value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Contacto</label>
-                <input type="text" value={formData.contact} onChange={e => setFormData({...formData, contact: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+                <input type="text" value={formData.contact}
+                  onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">CUIT</label>
-                <input type="text" value={formData.cuit} onChange={e => setFormData({...formData, cuit: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+                <input type="text" value={formData.cuit}
+                  onChange={(e) => setFormData({ ...formData, cuit: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Dirección</label>
-                <input type="text" value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} className="w-full px-3 py-2 border rounded-lg" />
+                <input type="text" value={formData.address}
+                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
-                <textarea value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} className="w-full px-3 py-2 border rounded-lg" rows={3}></textarea>
+                <textarea value={formData.notes}
+                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" rows={3} />
               </div>
               <div className="flex justify-end space-x-3 mt-6">
-                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
-                <button type="submit" className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Guardar</button>
+                <button type="button" onClick={() => setShowModal(false)}
+                  className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">
+                  Cancelar
+                </button>
+                <button type="submit" disabled={loading}
+                  className="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50">
+                  {loading ? "Guardando..." : "Guardar"}
+                </button>
               </div>
             </form>
           </div>
