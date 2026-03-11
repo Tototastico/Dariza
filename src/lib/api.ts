@@ -300,7 +300,7 @@ export const quotesApi = {
         if (error) throw new Error(error.message);
         return (data || []).map((q) => ({
             ...q,
-            client_name: (q.clients as any)?.name ?? '',
+            client_name: (q.clients as any)?.name ?? q.client_name_free ?? '',
         }));
     },
 
@@ -324,13 +324,13 @@ export const quotesApi = {
 
         return {
             ...quote,
-            client_name: (quote.clients as any)?.name ?? '',
+            client_name: (quote.clients as any)?.name ?? quote.client_name_free ?? '',
             client_address: (quote.clients as any)?.address ?? '',
             client_contact: (quote.clients as any)?.contact ?? '',
             items: (items || []).map((item) => ({
                 ...item,
-                product_name: (item.products as any)?.name,
-                unit: (item.products as any)?.unit,
+                product_name: item.product_name_free ?? (item.products as any)?.name ?? 'Item',
+                unit: item.unit ?? (item.products as any)?.unit ?? 'un',
             })),
             labor: labor || [],
         };
@@ -346,7 +346,16 @@ export const quotesApi = {
 
         if (items.length > 0) {
             const { error: itemsError } = await supabase.from('quote_items').insert(
-                items.map((item) => ({ ...item, quote_id: quote.id }))
+                items.map((item) => ({
+                    quote_id: quote.id,
+                    product_id: item.product_id || null,
+                    product_name_free: item.product_id ? null : item.product_name_free ?? null,
+                    unit: item.unit ?? 'un',
+                    calculated_qty: item.calculated_qty ?? item.adjusted_qty,
+                    adjusted_qty: item.adjusted_qty,
+                    unit_cost: item.unit_cost,
+                    is_override: item.is_override || false,
+                }))
             );
             if (itemsError) throw new Error(itemsError.message);
         }

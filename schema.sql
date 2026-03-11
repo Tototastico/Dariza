@@ -133,7 +133,8 @@ CREATE TABLE IF NOT EXISTS public.template_labor_rules (
 -- ============================================================
 CREATE TABLE IF NOT EXISTS public.quotes (
   id BIGSERIAL PRIMARY KEY,
-  client_id BIGINT NOT NULL REFERENCES public.clients(id) ON DELETE RESTRICT,
+  client_id BIGINT REFERENCES public.clients(id) ON DELETE RESTRICT,  -- nullable: allows free-text client
+  client_name_free TEXT,  -- used when client_id is null
   user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
   project_name TEXT NOT NULL,
   project_address TEXT,
@@ -173,7 +174,9 @@ CREATE TRIGGER quotes_updated_at
 CREATE TABLE IF NOT EXISTS public.quote_items (
   id BIGSERIAL PRIMARY KEY,
   quote_id BIGINT NOT NULL REFERENCES public.quotes(id) ON DELETE CASCADE,
-  product_id BIGINT NOT NULL REFERENCES public.products(id) ON DELETE RESTRICT,
+  product_id BIGINT REFERENCES public.products(id) ON DELETE SET NULL,  -- nullable: allows ad-hoc items
+  product_name_free TEXT,  -- used when product_id is null
+  unit TEXT DEFAULT 'un',
   calculated_qty NUMERIC NOT NULL,
   adjusted_qty NUMERIC NOT NULL,
   unit_cost NUMERIC NOT NULL,
