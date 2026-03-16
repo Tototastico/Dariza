@@ -341,6 +341,10 @@ CREATE POLICY "templates_update" ON public.work_templates
   USING (public.get_my_role() IN ('admin', 'oficina'))
   WITH CHECK (public.get_my_role() IN ('admin', 'oficina'));
 
+CREATE POLICY "templates_delete" ON public.work_templates
+  FOR DELETE TO authenticated
+  USING (public.get_my_role() = 'admin');
+
 -- ============================================================
 -- POLICIES: TEMPLATE_ITEMS
 -- ============================================================

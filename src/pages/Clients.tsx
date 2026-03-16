@@ -7,7 +7,7 @@ export default function Clients() {
   const { user } = useAuthStore();
   const [clients, setClients] = useState<any[]>([]);
   const [showModal, setShowModal] = useState(false);
-  const [formData, setFormData] = useState({ name: "", contact: "", cuit: "", address: "", notes: "" });
+  const [formData, setFormData] = useState({ name: "", contact: "", cuit: "", address: "", phone: "", email: "", notes: "" });
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -34,7 +34,7 @@ export default function Clients() {
         await clientsApi.create(formData);
       }
       setShowModal(false);
-      setFormData({ name: "", contact: "", cuit: "", address: "", notes: "" });
+      setFormData({ name: "", contact: "", cuit: "", address: "", phone: "", email: "", notes: "" });
       setEditingId(null);
       await fetchClients();
     } catch (err) {
@@ -50,6 +50,8 @@ export default function Clients() {
       contact: client.contact || "",
       cuit: client.cuit || "",
       address: client.address || "",
+      phone: client.phone || "",
+      email: client.email || "",
       notes: client.notes || "",
     });
     setEditingId(client.id);
@@ -58,16 +60,16 @@ export default function Clients() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
         <h1 className="text-2xl font-bold text-gray-900">Clientes</h1>
         {user?.role !== "tecnico" && (
           <button
             onClick={() => {
-              setFormData({ name: "", contact: "", cuit: "", address: "", notes: "" });
+              setFormData({ name: "", contact: "", cuit: "", address: "", phone: "", email: "", notes: "" });
               setEditingId(null);
               setShowModal(true);
             }}
-            className="bg-amber-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-amber-700 transition-colors"
+            className="w-full sm:w-auto bg-amber-600 text-white px-4 py-2 rounded-lg flex items-center justify-center space-x-2 hover:bg-amber-700 transition-colors"
           >
             <Plus size={20} />
             <span>Nuevo Cliente</span>
@@ -81,6 +83,8 @@ export default function Clients() {
             <tr>
               <th className="px-6 py-3 font-medium">Nombre</th>
               <th className="px-6 py-3 font-medium">Contacto</th>
+              <th className="px-6 py-3 font-medium">Teléfono</th>
+              <th className="px-6 py-3 font-medium">Email</th>
               <th className="px-6 py-3 font-medium">CUIT</th>
               <th className="px-6 py-3 font-medium">Dirección</th>
               {user?.role !== "tecnico" && <th className="px-6 py-3 font-medium text-right">Acciones</th>}
@@ -96,6 +100,8 @@ export default function Clients() {
               <tr key={c.id} className="hover:bg-gray-50">
                 <td className="px-6 py-4 font-medium text-gray-900">{c.name}</td>
                 <td className="px-6 py-4 text-gray-600">{c.contact}</td>
+                <td className="px-6 py-4 text-gray-600">{c.phone}</td>
+                <td className="px-6 py-4 text-gray-600">{c.email}</td>
                 <td className="px-6 py-4 text-gray-600">{c.cuit}</td>
                 <td className="px-6 py-4 text-gray-600">{c.address}</td>
                 {user?.role !== "tecnico" && (
@@ -112,39 +118,53 @@ export default function Clients() {
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl p-6 w-full max-w-md">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-2 sm:p-4 z-50 overflow-y-auto">
+          <div className="bg-white rounded-xl p-4 sm:p-6 w-full max-w-md my-8">
             <h2 className="text-xl font-bold mb-4">{editingId ? "Editar Cliente" : "Nuevo Cliente"}</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre *</label>
-                <input required type="text" value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Contacto</label>
-                <input type="text" value={formData.contact}
-                  onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">CUIT</label>
-                <input type="text" value={formData.cuit}
-                  onChange={(e) => setFormData({ ...formData, cuit: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Dirección</label>
-                <input type="text" value={formData.address}
-                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
-                <textarea value={formData.notes}
-                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" rows={3} />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Nombre *</label>
+                  <input required type="text" value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Contacto</label>
+                  <input type="text" value={formData.contact}
+                    onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">CUIT</label>
+                  <input type="text" value={formData.cuit}
+                    onChange={(e) => setFormData({ ...formData, cuit: e.target.value })}
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Dirección</label>
+                  <input type="text" value={formData.address}
+                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
+                  <input type="text" value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                  <input type="email" value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+                  <textarea value={formData.notes}
+                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" rows={2} />
+                </div>
               </div>
               <div className="flex justify-end space-x-3 mt-6">
                 <button type="button" onClick={() => setShowModal(false)}

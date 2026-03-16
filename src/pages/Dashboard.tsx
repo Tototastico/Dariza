@@ -39,17 +39,17 @@ export default function Dashboard() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
         {statCards.map((stat, i) => {
           const Icon = stat.icon;
           return (
-            <div key={i} className="bg-white rounded-xl shadow-sm p-6 flex items-center space-x-4">
-              <div className={`p-3 rounded-lg text-white ${stat.color}`}>
-                <Icon size={24} />
+            <div key={i} className="bg-white rounded-xl shadow-sm p-4 md:p-6 flex items-center space-x-3 md:space-x-4">
+              <div className={`p-2 md:p-3 rounded-lg text-white ${stat.color}`}>
+                <Icon size={20} className="md:w-6 md:h-6" />
               </div>
               <div>
-                <p className="text-sm font-medium text-gray-500">{stat.label}</p>
-                <p className="text-2xl font-bold text-gray-900">{stat.value}</p>
+                <p className="text-xs md:text-sm font-medium text-gray-500">{stat.label}</p>
+                <p className="text-xl md:text-2xl font-bold text-gray-900">{stat.value}</p>
               </div>
             </div>
           );

@@ -94,18 +94,18 @@ export default function Products() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
         <h1 className="text-2xl font-bold text-gray-900">Catálogo de Productos</h1>
         {user?.role !== "tecnico" && (
-          <div className="flex space-x-3">
-            <label className="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-gray-50 cursor-pointer">
+          <div className="flex flex-col sm:flex-row w-full sm:w-auto space-y-2 sm:space-y-0 sm:space-x-3">
+            <label className="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg flex items-center justify-center space-x-2 hover:bg-gray-50 cursor-pointer">
               <Upload size={20} />
               <span>Importar CSV</span>
               <input type="file" accept=".csv" className="hidden" onChange={handleImport} />
             </label>
             <button
               onClick={() => { setFormData({ ...EMPTY_FORM }); setEditingId(null); setShowModal(true); }}
-              className="bg-amber-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-amber-700 transition-colors"
+              className="bg-amber-600 text-white px-4 py-2 rounded-lg flex items-center justify-center space-x-2 hover:bg-amber-700 transition-colors"
             >
               <Plus size={20} />
               <span>Nuevo Producto</span>
@@ -115,7 +115,8 @@ export default function Products() {
       </div>
 
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-        <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
           <thead className="bg-gray-50 text-gray-600">
             <tr>
               <th className="px-6 py-3 font-medium">Nombre</th>
@@ -147,13 +148,14 @@ export default function Products() {
           </tbody>
         </table>
       </div>
+    </div>
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-2 sm:p-4 z-50 overflow-y-auto">
+          <div className="bg-white rounded-xl p-4 sm:p-6 w-full max-w-2xl my-8">
             <h2 className="text-xl font-bold mb-4">{editingId ? "Editar Producto" : "Nuevo Producto"}</h2>
-            <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-4">
-              <div className="col-span-2">
+            <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Nombre *</label>
                 <input required type="text" value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -163,12 +165,12 @@ export default function Products() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">SKU</label>
                 <input type="text" value={formData.sku || ""}
                   onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-lg" />
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Unidad</label>
                 <select value={formData.unit} onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-lg">
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500">
                   <option value="un">Unidad</option>
                   <option value="m">Metro</option>
                   <option value="m2">Metro Cuadrado</option>
@@ -181,15 +183,15 @@ export default function Products() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">Categoría</label>
                 <input type="text" value={formData.category || ""}
                   onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-lg" />
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Precio Actual ($)</label>
                 <input type="number" step="0.01" value={formData.current_price || 0}
                   onChange={(e) => setFormData({ ...formData, current_price: parseFloat(e.target.value) || 0 })}
-                  className="w-full px-3 py-2 border rounded-lg" />
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500" />
               </div>
-              <div className="col-span-2 flex justify-end space-x-3 mt-6">
+              <div className="sm:col-span-2 flex justify-end space-x-3 mt-6">
                 <button type="button" onClick={() => setShowModal(false)}
                   className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
                 <button type="submit" disabled={saving}

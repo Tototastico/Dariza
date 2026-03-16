@@ -91,7 +91,7 @@ export const dashboardApi = {
 
         return (data || []).map((q) => ({
             ...q,
-            client_name: (q.clients as any)?.name ?? '',
+            client_name: (q.clients as any)?.name ?? q.client_name_free ?? '',
         }));
     },
 };
@@ -109,7 +109,7 @@ export const clientsApi = {
         return data || [];
     },
 
-    async create(client: { name: string; contact?: string; cuit?: string; address?: string; notes?: string }) {
+    async create(client: { name: string; contact?: string; cuit?: string; address?: string; notes?: string; phone?: string; email?: string }) {
         const { data, error } = await supabase
             .from('clients')
             .insert(client)
@@ -119,7 +119,7 @@ export const clientsApi = {
         return data;
     },
 
-    async update(id: number, client: { name?: string; contact?: string; cuit?: string; address?: string; notes?: string }) {
+    async update(id: number, client: { name?: string; contact?: string; cuit?: string; address?: string; notes?: string; phone?: string; email?: string }) {
         const { data, error } = await supabase
             .from('clients')
             .update(client)
@@ -128,6 +128,47 @@ export const clientsApi = {
             .single();
         if (error) throw new Error(error.message);
         return data;
+    },
+};
+
+// ============================================================
+// COMPANY SETTINGS API
+// ============================================================
+export const companySettingsApi = {
+    async get() {
+        const { data, error } = await supabase
+            .from('company_settings')
+            .select('*')
+            .limit(1)
+            .single();
+        if (error) {
+            // If no record exists, return defaults
+            return { company_name: 'Herrería Dariza', phone: '1171486478', email: 'herreria.ariza@gmail.com', deposit_pct: 60 };
+        }
+        return data;
+    },
+
+    async update(settings: { company_name?: string; phone?: string; email?: string; deposit_pct?: number }) {
+        // Get current id
+        const { data: existing } = await supabase.from('company_settings').select('id').limit(1).single();
+        if (existing) {
+            const { data, error } = await supabase
+                .from('company_settings')
+                .update({ ...settings, updated_at: new Date().toISOString() })
+                .eq('id', existing.id)
+                .select()
+                .single();
+            if (error) throw new Error(error.message);
+            return data;
+        } else {
+            const { data, error } = await supabase
+                .from('company_settings')
+                .insert(settings)
+                .select()
+                .single();
+            if (error) throw new Error(error.message);
+            return data;
+        }
     },
 };
 
@@ -208,6 +249,64 @@ export const templatesApi = {
             labor: labor || [],
         };
     },
+
+    async create(templateData: any, items: any[], labor: any[]) {
+        const { data: template, error } = await supabase
+            .from('work_templates')
+            .insert(templateData)
+            .select()
+            .single();
+        if (error) throw new Error(error.message);
+
+        if (items.length > 0) {
+            const { error: itemsError } = await supabase
+                .from('template_items')
+                .insert(items.map(i => ({ ...i, template_id: template.id })));
+            if (itemsError) throw new Error(itemsError.message);
+        }
+
+        if (labor.length > 0) {
+            const { error: laborError } = await supabase
+                .from('template_labor_rules')
+                .insert(labor.map(l => ({ ...l, template_id: template.id })));
+            if (laborError) throw new Error(laborError.message);
+        }
+
+        return template;
+    },
+
+    async update(id: number, templateData: any, items: any[], labor: any[]) {
+        const { error: updateError } = await supabase
+            .from('work_templates')
+            .update(templateData)
+            .eq('id', id);
+        if (updateError) throw new Error(updateError.message);
+
+        // Replace items and labor
+        await supabase.from('template_items').delete().eq('template_id', id);
+        await supabase.from('template_labor_rules').delete().eq('template_id', id);
+
+        if (items.length > 0) {
+            const { error: itemsError } = await supabase
+                .from('template_items')
+                .insert(items.map(i => ({ ...i, template_id: id })));
+            if (itemsError) throw new Error(itemsError.message);
+        }
+
+        if (labor.length > 0) {
+            const { error: laborError } = await supabase
+                .from('template_labor_rules')
+                .insert(labor.map(l => ({ ...l, template_id: id })));
+            if (laborError) throw new Error(laborError.message);
+        }
+
+        return { id };
+    },
+
+    async delete(id: number) {
+        const { error } = await supabase.from('work_templates').delete().eq('id', id);
+        if (error) throw new Error(error.message);
+    }
 };
 
 // ============================================================
@@ -307,7 +406,7 @@ export const quotesApi = {
     async getById(id: number) {
         const { data: quote, error } = await supabase
             .from('quotes')
-            .select(`*, clients(name, address, contact)`)
+            .select(`*, clients(name, address, contact, cuit, phone, email)`)
             .eq('id', id)
             .single();
         if (error) throw new Error(error.message);
@@ -327,6 +426,9 @@ export const quotesApi = {
             client_name: (quote.clients as any)?.name ?? quote.client_name_free ?? '',
             client_address: (quote.clients as any)?.address ?? '',
             client_contact: (quote.clients as any)?.contact ?? '',
+            client_cuit: (quote.clients as any)?.cuit ?? quote.client_cuit_free ?? '',
+            client_phone: (quote.clients as any)?.phone ?? quote.client_phone_free ?? '',
+            client_email: (quote.clients as any)?.email ?? quote.client_email_free ?? '',
             items: (items || []).map((item) => ({
                 ...item,
                 product_name: item.product_name_free ?? (item.products as any)?.name ?? 'Item',
@@ -336,7 +438,11 @@ export const quotesApi = {
         };
     },
 
-    async create(quoteData: any, items: any[], labor: any[], userId: string) {
+    async create(quoteData: any, items: any[], labor: any[], userId: string, clientExtra?: any) {
+        if (quoteData.client_id && clientExtra) {
+            await supabase.from('clients').update(clientExtra).eq('id', quoteData.client_id);
+        }
+
         const { data: quote, error } = await supabase
             .from('quotes')
             .insert({ ...quoteData, user_id: userId })
@@ -350,6 +456,7 @@ export const quotesApi = {
                     quote_id: quote.id,
                     product_id: item.product_id || null,
                     product_name_free: item.product_id ? null : item.product_name_free ?? null,
+                    description: item.description || null,
                     unit: item.unit ?? 'un',
                     calculated_qty: item.calculated_qty ?? item.adjusted_qty,
                     adjusted_qty: item.adjusted_qty,
@@ -377,7 +484,11 @@ export const quotesApi = {
         return quote;
     },
 
-    async update(id: number, quoteData: any, items: any[], labor: any[], userId: string) {
+    async update(id: number, quoteData: any, items: any[], labor: any[], userId: string, clientExtra?: any) {
+        if (quoteData.client_id && clientExtra) {
+            await supabase.from('clients').update(clientExtra).eq('id', quoteData.client_id);
+        }
+
         // Check if quote is locked
         const { data: current } = await supabase
             .from('quotes')
@@ -434,14 +545,32 @@ export const quotesApi = {
 
         // Insert new items and labor for targetId
         if (items.length > 0) {
-            await supabase.from('quote_items').insert(
-                items.map((item) => ({ ...item, quote_id: targetId, products: undefined }))
+            const { error: itemsError } = await supabase.from('quote_items').insert(
+                items.map((item) => ({
+                    quote_id: targetId,
+                    product_id: item.product_id || null,
+                    product_name_free: item.product_id ? null : item.product_name_free ?? null,
+                    description: item.description || null,
+                    unit: item.unit ?? 'un',
+                    calculated_qty: item.calculated_qty ?? item.adjusted_qty,
+                    adjusted_qty: item.adjusted_qty,
+                    unit_cost: item.unit_cost,
+                    is_override: item.is_override || false,
+                }))
             );
+            if (itemsError) throw new Error(itemsError.message);
         }
         if (labor.length > 0) {
-            await supabase.from('quote_labor').insert(
-                labor.map((l) => ({ ...l, quote_id: targetId }))
+            const { error: laborError } = await supabase.from('quote_labor').insert(
+                labor.map((l) => ({
+                    quote_id: targetId,
+                    role_name: l.role_name,
+                    calculated_hours: l.calculated_hours ?? l.adjusted_hours,
+                    adjusted_hours: l.adjusted_hours,
+                    hourly_rate: l.hourly_rate,
+                }))
             );
+            if (laborError) throw new Error(laborError.message);
         }
 
         return { id: targetId };
